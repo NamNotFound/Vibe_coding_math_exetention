@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #111422;
+    }
+    #desmosGraph {
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+  <script src="lib/desmos.js"></script>
+</head>
+<body>
+  <div id="desmosGraph"></div>
+  <script>
+    // Bắt lỗi hệ thống và chuyển tiếp về popup.js
+    window.onerror = function(message, source, lineno, colno, error) {
+      window.parent.postMessage({
+        action: 'SANDBOX_ERROR',
+        message: message,
+        source: source,
+        lineno: lineno
+      }, '*');
+      return false;
+    };
+
+    const originalConsoleError = console.error;
+    console.error = function(...args) {
+      originalConsoleError.apply(console, args);
+      window.parent.postMessage({
+        action: 'SANDBOX_ERROR',
+        message: args.map(a => String(a)).join(' ')
+      }, '*');
+    };
+
+    let calculator = null;
+    let points = [];
+    let pointMode = false;
+    let expressionCounter = 0;
+    let clickListener = null;
+
+    function snapToDecimal(val) {
+      return Math.round(val * 10) / 10;
+    }
+
+    function initGraph() {
+      const container = document.getElementById('desmosGraph');
+      if (calculator) {
+        calculator.resize();
+        return;
+      }
+
+      try {
+        calculator = Desmos.GraphingCalculator(container, {
+          expressions: true,
+          settingsMenu: false,
+          zoomButtons: true,
+          expressionsTopbar: false,
+          border: false,
+          keypad: false,
+          expressionsCollapsed: true,
+          lockViewport: false,
+          images: false,
+          folders: false,
+          notes: false,
+          sliders: true,
+          links: false,
+          trace: true,
+          plotImplicits: true, // Ép buộc vẽ phương trình ẩn (implicit equations)
+        });
+
+        calculator.setMathBounds({
+          left: -10,
+          right: 10,
+          bottom: -7,
+          top: 7
+        });
+
+        // Set click listener
+        container.addEventListener('click', (evt) => {
+          if (!pointMode || !calculator) return;
+          const rect = container.getBoundingClientRect();
+          const pixelX = evt.clientX - rect.left;
+          const pixelY = evt.clientY - rect.top;
+          const mathCoords = calculator.pixelsToMath({ x: pixelX, y: pixelY });
+          const x = snapToDecimal(mathCoords.x);
+          const y = snapToDecimal(mathCoords.y);
+          
+          window.parent.postMessage({
+            action: 'POINT_ADDED',
+            x,
+            y
+          }, '*');
+        });
+      } catch (err) {
+        console.error("Failed to initialize Desmos Calculator in sandbox:", err);
+      }
+    }
+
+    window.addEventListener('message', (event) => {
+      const data = event.data;
+      if (!data) return;
+
+      switch(data.action) {
+        case 'INIT':
+          initGraph();
+          break;
+        case 'RESIZE':
+          if (calculator) {
+            calculator.resize();
+          }
+          break;
+        case 'SET_POINT_MODE':
+          pointMode = data.enabled;
+          break;
+        case 'UPDATE_POINTS':
+          points = data.points;
+          updatePointsOnGraph();
+          break;
+        case 'PLOT_LATEX':
+          plotLatexEquation(data.latex);
+          break;
+        case 'PLOT_TEXT':
+          plotEquation(data.text);
+          break;
+        case 'FIT_CURVE':
+          fitCurve(data.degree);
+          break;
+        case 'CLEAR_POINTS':
+          points = [];
+          if (calculator) {
+            calculator.removeExpression({ id: 'points-table' });
+            calculator.removeExpression({ id: 'fit-curve' });
+          }
+          break;
+      }
+    });
+
+    function updatePointsOnGraph() {
+      if (!calculator) return;
+      calculator.removeExpression({ id: 'points-table' });
+      if (points.length === 0) return;
+
+      const xValues = points.map(p => p.x);
+      const yValues = points.map(p => p.y);
+
+      calculator.setExpression({
+        id: 'points-table',
+        type: 'table',
+        columns: [
+          {
+            latex: 'x_1',
+            values: xValues.map(String),
+            dragMode: Desmos.DragModes.NONE
+          },
+          {
+            latex: 'y_1',
+            values: yValues.map(String),
+            color: '#e74c3c',
+            pointStyle: Desmos.Styles.POINT,
+            pointSize: 12,
+            dragMode: Desmos.DragModes.NONE
+          }
+        ]
+      });
+    }
+
+    function plotLatexEquation(latex) {
+      if (!calculator) initGraph();
+      try {
+        // Loại bỏ khoảng trắng để Desmos parse LaTeX chính xác hơn
+        let desmosLatex = latex.replace(/\s+/g, '')
+          .replace(/X/g, 'x')
+          .replace(/Y/g, 'y')
+          .replace(/\\cdot/g, '\\cdot ')
+          .replace(/\\left\(/g, '(')
+          .replace(/\\right\)/g, ')')
+          .replace(/\\left\[/g, '[')
+          .replace(/\\right\]/g, ']');
+
+        expressionCounter++;
+        calculator.setExpression({
+          id: `expr-${expressionCounter}`,
+          latex: desmosLatex,
+          color: getColor(expressionCounter)
+        });
+
+        window.parent.postMessage({
+          action: 'PLOT_RESULT',
+          success: true,
+          latex: desmosLatex
+        }, '*');
+      } catch (e) {
+        console.error("Desmos sandbox plot error:", e);
+        window.parent.postMessage({
+          action: 'PLOT_RESULT',
+          success: false,
+          error: e.message
+        }, '*');
+      }
+    }
+
+    function plotEquation(text) {
+      if (!calculator) initGraph();
+      try {
+        let latex = text.trim()
+          .replace(/\s+/g, '') // Loại bỏ khoảng trắng
+          .replace(/X/g, 'x')
+          .replace(/Y/g, 'y')
+          .replace(/\*\*/g, '^')
+          .replace(/\*/g, '\\cdot ');
+
+        expressionCounter++;
+        calculator.setExpression({
+          id: `expr-${expressionCounter}`,
+          latex: latex,
+          color: getColor(expressionCounter)
+        });
+
+        window.parent.postMessage({
+          action: 'PLOT_RESULT',
+          success: true,
+          latex: latex
+        }, '*');
+      } catch (e) {
+        console.error("Desmos sandbox plot error:", e);
+        window.parent.postMessage({
+          action: 'PLOT_RESULT',
+          success: false,
+          error: e.message
+        }, '*');
+      }
+    }
+
+    function fitCurve(degree) {
+      if (!calculator || points.length < degree + 1) return;
+      const coefficients = polynomialFit(points, degree);
+      if (!coefficients) return;
+
+      let latex = 'y=';
+      const terms = [];
+      for (let i = coefficients.length - 1; i >= 0; i--) {
+        const coeff = Math.round(coefficients[i] * 1000) / 1000;
+        if (Math.abs(coeff) < 0.0005) continue;
+        let term = '';
+        if (i === 0) {
+          term = `${coeff}`;
+        } else if (i === 1) {
+          term = coeff === 1 ? 'x' : coeff === -1 ? '-x' : `${coeff}x`;
+        } else {
+          term = coeff === 1 ? `x^{${i}}` : coeff === -1 ? `-x^{${i}}` : `${coeff}x^{${i}}`;
+        }
+        terms.push(term);
+      }
+      latex += terms.length > 0 ? terms.join('+').replace(/\+\s*-/g, '-') : '0';
+
+      calculator.removeExpression({ id: 'fit-curve' });
+      calculator.setExpression({
+        id: 'fit-curve',
+        latex: latex,
+        color: '#2ecc71'
+      });
+      
+      window.parent.postMessage({
+        action: 'CURVE_FITTED',
+        equation: latex.replace('y=', '')
+      }, '*');
+    }
+
+    function polynomialFit(pts, degree) {
+      const n = pts.length;
+      const size = degree + 1;
+      const matrix = [];
+      for (let i = 0; i < size; i++) {
+        matrix[i] = [];
+        for (let j = 0; j < size; j++) {
+          let sum = 0;
+          for (let k = 0; k < n; k++) {
+            sum += Math.pow(pts[k].x, i + j);
+          }
+          matrix[i][j] = sum;
+        }
+        let sum = 0;
+        for (let k = 0; k < n; k++) {
+          sum += pts[k].y * Math.pow(pts[k].x, i);
+        }
+        matrix[i][size] = sum;
+      }
+
+      for (let i = 0; i < size; i++) {
+        let maxRow = i;
+        for (let k = i + 1; k < size; k++) {
+          if (Math.abs(matrix[k][i]) > Math.abs(matrix[maxRow][i])) maxRow = k;
+        }
+        [matrix[i], matrix[maxRow]] = [matrix[maxRow], matrix[i]];
+        if (Math.abs(matrix[i][i]) < 1e-10) return null;
+        for (let k = i + 1; k < size; k++) {
+          const factor = matrix[k][i] / matrix[i][i];
+          for (let j = i; j <= size; j++) {
+            matrix[k][j] -= factor * matrix[i][j];
+          }
+        }
+      }
+
+      const coefficients = new Array(size);
+      for (let i = size - 1; i >= 0; i--) {
+        coefficients[i] = matrix[i][size];
+        for (let j = i + 1; j < size; j++) {
+          coefficients[i] -= matrix[i][j] * coefficients[j];
+        }
+        coefficients[i] /= matrix[i][i];
+      }
+      return coefficients;
+    }
+
+    function getColor(index) {
+      const colors = [
+        '#c74440', '#2d70b3', '#388c46', '#6042a6',
+        '#000000', '#fa7e19', '#e05fa4', '#0e8483'
+      ];
+      return colors[(index - 1) % colors.length];
+    }
+
+    // Gửi tín hiệu đã sẵn sàng cho popup
+    window.parent.postMessage({ action: 'SANDBOX_READY' }, '*');
+  </script>
+</body>
+</html>

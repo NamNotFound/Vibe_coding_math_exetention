@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MathNote AI Solver</title>
+  <!-- Google Fonts - Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  
+  <!-- KaTeX CSS from CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  
+  <!-- Popup CSS -->
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo-area">
+        <span class="logo-symbol">∑</span>
+        <div class="logo-text">
+          <h1>MathNote AI</h1>
+          <span class="logo-sub">Solver Partner</span>
+        </div>
+      </div>
+      <div class="status-indicator">
+        <span class="dot pulse"></span>
+        <span class="status-text">Online</span>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="app-main">
+      <!-- Tab Bar -->
+      <div class="tab-bar">
+        <button class="tab active" data-tab="solver" id="tabSolver">
+          <span class="tab-icon">📝</span>
+          <span class="tab-label">Solver</span>
+        </button>
+        <button class="tab" data-tab="graph" id="tabGraph">
+          <span class="tab-icon">📈</span>
+          <span class="tab-label">Graphing</span>
+        </button>
+        <button class="tab" data-tab="saved" id="tabSaved">
+          <span class="tab-icon">🔖</span>
+          <span class="tab-label">Saved</span>
+        </button>
+      </div>
+
+      <!-- Tab Content: Solver -->
+      <div id="solverTab" class="tab-content active">
+        <!-- Form Input -->
+        <section class="input-card glass-card">
+          <div class="config-row">
+            <div class="select-group">
+              <label for="classLevel">Class Level</label>
+              <select id="classLevel" class="custom-select">
+                <option value="General" selected>General</option>
+                <option value="Grade 1-5">Elementary (Grade 1–5)</option>
+                <option value="Grade 6-9">Middle School (Grade 6–9)</option>
+                <option value="Grade 10-12">High School (Grade 10–12)</option>
+                <option value="University">University</option>
+              </select>
+            </div>
+            <div class="select-group">
+              <label for="lang">Language</label>
+              <select id="lang" class="custom-select">
+                <option value="en" selected>English</option>
+                <option value="vi">Vietnamese</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label for="problemInput">Enter your math problem</label>
+            <textarea id="problemInput" placeholder="e.g. Solve 2x + 5 = 15, or select text on any webpage..." rows="4" class="custom-textarea"></textarea>
+          </div>
+
+          <button id="solveBtn" class="btn-primary">
+            <span class="btn-text">Solve Step by Step</span>
+            <span class="btn-glow"></span>
+          </button>
+        </section>
+
+        <!-- Loading State -->
+        <section id="loadingState" class="loading-state glass-card hidden">
+          <div class="spinner">
+            <div class="ring"></div>
+            <div class="ring"></div>
+            <div class="ring"></div>
+          </div>
+          <p class="loading-msg">AI is analyzing your problem...</p>
+        </section>
+
+        <!-- Results Display -->
+        <section id="solutionArea" class="solution-area hidden">
+          <!-- Final Answer Alert Card -->
+          <div class="final-answer-card glass-card">
+            <div class="card-badge">Final Answer</div>
+            <div id="finalAnswerContent" class="math-display"></div>
+          </div>
+
+          <!-- Save Button -->
+          <div class="save-action-container" style="margin-top: 10px; margin-bottom: 15px;">
+            <button id="saveProblemBtn" class="btn-primary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; height: 38px; font-weight: 500; font-size: 13px;">
+              <span>💾</span> Save Problem to Website
+            </button>
+          </div>
+
+          <!-- Steps Header -->
+          <h2 class="section-title">Step-by-Step Solution</h2>
+          
+          <!-- Steps List -->
+          <div id="stepsContainer" class="steps-container">
+            <!-- Steps rendered dynamically -->
+          </div>
+
+          <!-- Summary -->
+          <div class="summary-card glass-card">
+            <h3>Summary</h3>
+            <p id="summaryContent"></p>
+          </div>
+        </section>
+      </div>
+
+      <!-- Tab Content: Graphing -->
+      <div id="graphTab" class="tab-content hidden">
+        <section class="graph-section glass-card">
+          <!-- Graph Mode Toggle -->
+          <div class="graph-mode-toggle">
+            <button class="btn-secondary active" id="equationModeBtn">Equation Mode</button>
+            <button class="btn-secondary" id="pointModeBtn">Point Mode</button>
+          </div>
+
+          <!-- Equation Mode Controls -->
+          <div class="equation-input" id="equationInput">
+            <label>Enter equation (e.g. y = x^2 - 4)</label>
+            <div class="equation-field-wrapper">
+              <input type="text" id="equationField" class="custom-textarea" placeholder="y = x^2 - 4">
+              <button class="btn-primary" id="plotBtn">Plot</button>
+            </div>
+          </div>
+
+          <!-- Point Mode Controls -->
+          <div class="point-input" id="pointInput" style="display:none;">
+            <p class="point-instruction">Click on the graph or enter coordinates manually:</p>
+            <div class="manual-point-entry">
+              <input type="number" id="manualPointX" placeholder="X" step="0.1" class="custom-select point-coord-input">
+              <input type="number" id="manualPointY" placeholder="Y" step="0.1" class="custom-select point-coord-input">
+              <button class="btn-secondary-sm" id="addPointBtn">Add Point</button>
+            </div>
+            
+            <div class="degree-selector">
+              <label for="polyDegree">Curve Degree:</label>
+              <select id="polyDegree" class="custom-select">
+                <option value="1">1 (Linear)</option>
+                <option value="2" selected>2 (Quadratic)</option>
+                <option value="3">3 (Cubic)</option>
+                <option value="4">4 (Quartic)</option>
+              </select>
+            </div>
+
+            <div class="point-actions">
+              <button class="btn-secondary-sm" id="clearPointsBtn">Clear Points</button>
+              <button class="btn-primary" id="fitCurveBtn">Fit Curve</button>
+            </div>
+            <div class="points-list" id="pointsList"></div>
+          </div>
+
+          <!-- Desmos Graph Container -->
+          <div class="graph-container">
+            <iframe id="desmosSandbox" src="sandbox.html" style="width: 100%; height: 300px; border: none; display: block;"></iframe>
+          </div>
+
+          <!-- Ask AI Box -->
+          <div class="ask-ai-box glass-card">
+            <label for="graphAskAI">Ask AI about this graph</label>
+            <div class="ask-ai-wrapper">
+              <textarea id="graphAskAI" rows="2" placeholder="e.g. Find the roots, intersection points, describe the trend..." class="custom-textarea"></textarea>
+              <button class="btn-primary" id="askAIBtn">
+                <span class="btn-text">Ask AI</span>
+                <span class="btn-glow"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Graph Analysis Result -->
+          <div class="graph-analysis glass-card hidden" id="graphAnalysis">
+            <h3>Graph Analysis</h3>
+            <div id="graphAnalysisContent" class="step-inner-content"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Tab Content: Saved -->
+      <div id="savedTab" class="tab-content hidden">
+        <section class="saved-section glass-card" style="padding: 15px !important;">
+          <div class="saved-header-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h2 class="section-title" style="margin: 0; font-size: 14px; font-weight: 700; color: var(--text-accent); text-transform: uppercase;">Saved Problems</h2>
+            <button class="btn-secondary-sm" id="clearAllSavedBtn" style="padding: 4px 8px; font-size: 11px;">Clear All</button>
+          </div>
+          
+          <div class="saved-search-box" style="margin-bottom: 12px;">
+            <input type="text" id="savedSearchInput" placeholder="Search saved problems..." class="custom-textarea" style="height: 35px; padding: 4px 10px; width: 100%; box-sizing: border-box; font-size: 13px;">
+          </div>
+          
+          <div class="saved-list" id="savedList" style="max-height: 400px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;">
+            <div class="saved-loading" style="text-align: center; padding: 20px 0; color: #a1a1aa; font-size: 13px;">
+              Loading saved problems...
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <p>MathNote AI Solver v1.0.0 &copy; 2026</p>
+    </footer>
+  </div>
+
+  <!-- KaTeX Scripts (CSP-compliant for MV3) -->
+  <script src="lib/katex.min.js"></script>
+  <script src="lib/auto-render.min.js"></script>
+
+  <!-- Popup Script -->
+  <script src="popup.js"></script>
+</body>
+</html>

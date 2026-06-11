@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "MathNote AI Solver",
+  "version": "1.0.0",
+  "description": "Solve math problems step-by-step with AI. Highlight any problem on any webpage to solve it instantly.",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "scripting",
+    "windows",
+    "tabs"
+  ],
+  "host_permissions": [
+    "http://localhost:3000/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "MathNote AI Solver"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["content.css"]
+    }
+  ],
+  "sandbox": {
+    "pages": [
+      "sandbox.html"
+    ]
+  }
+}

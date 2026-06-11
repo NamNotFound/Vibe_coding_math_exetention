@@ -1,0 +1,57 @@
+/* Stylesheet cho MathNote AI Solver Content Script */
+
+#mathnote-floating-btn {
+  position: absolute;
+  z-index: 2147483647; /* Đảm bảo luôn nổi trên tất cả các thành phần khác */
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(135deg, #6366f1, #a855f7);
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 20px !important;
+  padding: 8px 14px !important;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4) !important;
+  transition: all 0.2s ease-in-out !important;
+  animation: mathnote-fade-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+  pointer-events: auto !important;
+  line-height: 1 !important;
+}
+
+#mathnote-floating-btn:hover {
+  background: linear-gradient(135deg, #4f46e5, #9333ea);
+  transform: translateY(-2px) scale(1.03) !important;
+  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.6) !important;
+}
+
+#mathnote-floating-btn:active {
+  transform: translateY(0) scale(0.98) !important;
+}
+
+#mathnote-floating-btn .btn-icon {
+  font-size: 14px !important;
+  font-weight: 800 !important;
+}
+
+/* Kiểu dáng khi đã lưu thành công */
+#mathnote-floating-btn.success {
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4) !important;
+  cursor: default !important;
+  transform: none !important;
+}
+
+@keyframes mathnote-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
